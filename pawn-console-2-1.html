@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Pawn Mobile Console</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+:root {
+    --code-font-size: 14px;
+}
+
+body {
+    margin: 0;
+    background: #080b10;
+    color: white;
+    font-family: Arial, sans-serif;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+/* TOPO */
+header {
+    height: 60px;
+    background: #111720;
+    border-bottom: 1px solid #293442;
+
+    display: flex;
+    align-items: center;
+    padding: 10px;
+
+    gap: 8px;
+}
+
+.logo {
+    font-weight: bold;
+    font-size: 17px;
+}
+
+button {
+    border: 1px solid #354353;
+    background: #19232e;
+    color: white;
+
+    padding: 10px 14px;
+    border-radius: 8px;
+
+    font-weight: bold;
+}
+
+button:active {
+    transform: scale(0.96);
+}
+
+#run {
+    margin-left: auto;
+    background: #18351f;
+}
+
+/* ÁREA PRINCIPAL */
+
+main {
+    flex: 1;
+
+    display: flex;
+    flex-direction: column;
+
+    padding: 8px;
+
+    min-height: 0;
+    overflow: hidden;
+}
+
+#editor-panel {
+    margin-bottom: 8px;
+}
+
+#console-panel {
+    margin-top: 8px;
+}
+
+/* PAINEL */
+
+.panel {
+    background: #0e131a;
+    border: 1px solid #293442;
+    border-radius: 10px;
+
+    overflow: hidden;
+
+    display: flex;
+    flex-direction: column;
+
+    min-height: 60px;
+    flex-shrink: 0;
+}
+
+#console-panel {
+    min-height: 60px;
+    flex-shrink: 1;
+}
+
+.title {
+    background: #141b24;
+
+    padding: 10px;
+
+    font-size: 13px;
+    font-weight: bold;
+
+    border-bottom: 1px solid #293442;
+}
+
+/* EDITOR COM DESTAQUE DE SINTAXE */
+
+.editor-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* NUMERAÇÃO DE LINHAS */
+
+#line-numbers {
+    position: absolute;
+    top: 0;
+    left: 0;
+
+    width: 40px;
+    height: 100%;
+
+    padding: 14px 0;
+
+    background: #0c1017;
+    border-right: 1px solid #232d38;
+
+    font-family: monospace;
+    font-size: var(--code-font-size);
+    line-height: 1.6;
+
+    color: #4d5a68;
+    text-align: right;
+
+    white-space: pre;
+    overflow: hidden;
+
+    box-sizing: border-box;
+}
+
+#line-numbers div {
+    box-sizing: border-box;
+}
+
+.code-line {
+    min-height: 1.6em;
+    padding-right: 8px;
+    box-sizing: border-box;
+}
+
+#line-numbers .current {
+    color: #82d4ff;
+}
+
+#line-numbers .has-error {
+    color: #ff8585;
+    font-weight: bold;
+}
+
+#highlight,
+#editor {
+    position: absolute;
+    top: 0;
+    left: 40px;
+
+    width: calc(100% - 40px);
+    height: 100%;
+
+    margin: 0;
+    padding: 14px;
+    padding-right: 30px;
+    border: 0;
+    box-sizing: border-box;
+
+    font-family: monospace;
+    font-size: var(--code-font-size);
+    line-height: 1.6;
+    tab-size: 4;
+    letter-spacing: normal;
+    word-spacing: normal;
+
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    word-break: normal;
+    overflow-wrap: break-word;
+
+    overflow: auto;
+
+    text-align: left;
+    direction: ltr;
+}
+
+#highlight {
+    color: #dce7f2;
+    background: #090d12;
+    pointer-events: none;
+
+    /* garante que nada de user-agent (Safari, etc) desalinhe do textarea */
+    -webkit-text-size-adjust: 100%;
+}
+
+#highlight code {
+    font: inherit;
+    white-space: inherit;
+    word-break: inherit;
+    display: block;
+}
+
+#editor {
+    resize: none;
+    outline: none;
+
+    background: transparent;
+    color: transparent;
+    caret-color: #ffffff;
+
+    -webkit-text-size-adjust: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+#editor::selection {
+    background: #2c4a68;
+    color: transparent;
+}
+
+/* MARCADORES DE ERRO POR LINHA (setinha lateral) */
+
+#error-markers {
+    position: absolute;
+    top: 0;
+    right: 0;
+
+    width: 26px;
+    height: 100%;
+
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.error-marker {
+    position: absolute;
+    right: 4px;
+
+    display: flex;
+    align-items: center;
+    gap: 4px;
+
+    font-family: monospace;
+    font-size: 13px;
+    line-height: 1;
+
+    pointer-events: auto;
+    cursor: pointer;
+
+    transform: translateY(-50%);
+}
+
+.error-marker .arrow {
+    color: #ff4747;
+    font-weight: bold;
+    font-size: 17px;
+    text-shadow: 0 0 4px rgba(255, 71, 71, 0.6);
+}
+
+.error-marker .bubble {
+    position: absolute;
+    right: 100%;
+    margin-right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+
+    background: #2a1414;
+    border: 1px solid #6b2b2b;
+    color: #ffb3b3;
+
+    padding: 6px 10px;
+    border-radius: 6px;
+
+    font-size: 12px;
+    white-space: nowrap;
+
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.15s ease;
+
+    z-index: 10;
+}
+
+.error-marker:hover .bubble,
+.error-marker.show .bubble {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* cores da sintaxe */
+.tok-kw     { color: #ff7ab2; }  /* new, if, else, for, while, return, public */
+.tok-func   { color: #82d4ff; }  /* print, printf, main e nomes de função */
+.tok-str    { color: #b8e28b; }  /* "strings" */
+.tok-num    { color: #ffcf7a; }  /* números */
+.tok-comment{ color: #6a7685; font-style: italic; }
+.tok-type   { color: #d19aff; }  /* Float: */
+
+/* ALÇA DE REDIMENSIONAR */
+
+.resize-handle {
+    flex-shrink: 0;
+
+    height: 22px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    cursor: ns-resize;
+    touch-action: none;
+
+    background: #111720;
+    border-top: 1px solid #293442;
+    border-bottom: 1px solid #293442;
+}
+
+.resize-handle::before {
+    content: "";
+
+    width: 40px;
+    height: 4px;
+
+    background: #354353;
+    border-radius: 2px;
+}
+
+.resize-handle:active::before {
+    background: #5a7a9a;
+}
+
+/* CONSOLE */
+
+#console {
+    flex: 1;
+
+    overflow-y: auto;
+
+    padding: 12px;
+
+    font-family: monospace;
+    font-size: 13px;
+
+    white-space: pre-wrap;
+}
+
+.output {
+    margin-bottom: 7px;
+}
+
+.success {
+    color: #8be28b;
+}
+
+.error {
+    color: #ff8585;
+}
+
+.info {
+    color: #8ebeff;
+}
+
+.muted {
+    color: #71808e;
+}
+
+/* STATUS */
+
+.status {
+    padding: 8px;
+
+    font-size: 11px;
+
+    color: #8493a1;
+
+    border-top: 1px solid #293442;
+}
+
+/* CELULAR */
+
+@media (max-width: 600px) {
+
+    header {
+        height: 58px;
+    }
+
+    .logo {
+        font-size: 15px;
+    }
+
+    header button {
+        padding: 9px 10px;
+        font-size: 11px;
+    }
+
+    main {
+        padding: 6px;
+    }
+
+    :root {
+        --code-font-size: 13px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+
+    <div class="logo">
+        Pawn Console
+    </div>
+
+    <button onclick="example()">
+        Exemplo
+    </button>
+
+    <button onclick="copyCode()">
+        Copiar
+    </button>
+
+    <button onclick="clearConsole()">
+        Limpar
+    </button>
+
+    <button id="run" onclick="runPawn()">
+        ▶ Executar
+    </button>
+
+</header>
+
+
+<main>
+
+    <!-- EDITOR -->
+
+    <section class="panel" id="editor-panel" style="height: 45%;">
+
+        <div class="title">
+            Código Pawn
+        </div>
+
+        <div class="editor-wrap">
+
+            <div id="line-numbers">1</div>
+
+            <pre id="highlight" aria-hidden="true"><code id="highlight-code"></code></pre>
+
+            <textarea id="editor" spellcheck="false">main()
+{
+    new nome[] = "Joao";
+    new vida = 100;
+
+    print("Hello, Pawn!");
+    printf("Nome: %s | Vida: %d", nome, vida);
+}</textarea>
+
+            <div id="error-markers"></div>
+
+        </div>
+
+    </section>
+
+    <!-- ALÇA -->
+
+    <div class="resize-handle" id="resize-handle"></div>
+
+    <!-- CONSOLE -->
+
+    <section class="panel" id="console-panel" style="flex: 1;">
+
+        <div class="title">
+            Console
+        </div>
+
+        <div id="console">
+
+            <div class="output muted">
+                Console pronto.
+            </div>
+
+        </div>
+
+        <div class="status" id="status">
+            Pronto
+        </div>
+
+    </section>
+
+</main>
+
+
+<script>
+
+const editor = document.getElementById("editor");
+const highlightCode = document.getElementById("highlight-code");
+const highlightPre = document.getElementById("highlight");
+const consoleBox = document.getElementById("console");
+const status = document.getElementById("status");
+
+
+/* ESCREVER NO CONSOLE */
+
+function write(text, type = "success") {
+
+    const line = document.createElement("div");
+
+    line.className = "output " + type;
+
+    line.textContent = text;
+
+    consoleBox.appendChild(line);
+
+    consoleBox.scrollTop =
+        consoleBox.scrollHeight;
+}
+
+
+/* LIMPAR */
+
+function clearConsole() {
+
+    consoleBox.innerHTML = "";
+
+    status.textContent =
+        "Console limpo";
+}
+
+
+/* EXECUTAR */
+
+/*
+    MINI-INTERPRETADOR
+
+    Diferente da versão anterior (que rodava regex soltas na string toda,
+    e por isso executava print/printf de dentro de if E de else ao mesmo
+    tempo), esta versão:
+
+    1) Extrai o corpo de main() { ... }
+    2) Quebra em statements na ordem real do código
+    3) Executa sequencialmente, e quando encontra um "if" de verdade
+       avalia a condição e entra APENAS no bloco certo (if ou else)
+*/
+
+// separa o código em statements de nível superior (dentro de um bloco { }),
+// tratando "if (...) { } else if (...) { } else { }" como um statement único
+function parseStatements(text) {
+
+    const stmts = [];
+    let i = 0;
+
+    while (i < text.length) {
+
+        // pula espaços e comentários
+        while (i < text.length && /\s/.test(text[i])) i++;
+
+        if (text.startsWith("//", i)) {
+            const nl = text.indexOf("\n", i);
+            i = nl === -1 ? text.length : nl + 1;
+            continue;
+        }
+
+        if (text.startsWith("/*", i)) {
+            const end = text.indexOf("*/", i);
+            i = end === -1 ? text.length : end + 2;
+            continue;
+        }
+
+        if (i >= text.length) break;
+
+        if (text.startsWith("if", i) && /(\s|\()/.test(text[i + 2] || " ")) {
+
+            const ifStart = i;
+            i += 2;
+
+            while (i < text.length && /\s/.test(text[i])) i++;
+
+            const cond = readParenGroup(text, i);
+            i = cond.end;
+
+            while (i < text.length && /\s/.test(text[i])) i++;
+
+            const thenBlock = readBlock(text, i);
+            i = thenBlock.end;
+
+            let elseBlock = null;
+
+            // olha à frente (pulando espaço/comentário) por um "else"
+            let j = i;
+            while (j < text.length && /\s/.test(text[j])) j++;
+
+            if (text.startsWith("else", j) && /(\s|\{)/.test(text[j + 4] || " ")) {
+
+                j += 4;
+                while (j < text.length && /\s/.test(text[j])) j++;
+
+                if (text.startsWith("if", j)) {
+                    // else if: trata recursivamente como um único statement "if" aninhado
+                    const nested = parseStatements(text.slice(j));
+                    elseBlock = { raw: nested[0].raw, isIfChain: true, stmt: nested[0] };
+                    j = j + nested[0].consumedLength;
+                } else {
+                    const b = readBlock(text, j);
+                    elseBlock = { raw: b.content, isIfChain: false };
+                    j = b.end;
+                }
+
+                i = j;
+            }
+
+            stmts.push({
+                type: "if",
+                cond: cond.content,
+                thenRaw: thenBlock.content,
+                elseBlock: elseBlock,
+                consumedLength: i - ifStart
+            });
+
+            continue;
+        }
+
+        // statement "normal": vai até o ; do mesmo nível (fora de string)
+        const stmtStart = i;
+        let inString = false;
+
+        while (i < text.length) {
+            const ch = text[i];
+            if (ch === '"' && text[i - 1] !== "\\") inString = !inString;
+            if (ch === ";" && !inString) { i++; break; }
+            if (ch === "{" && !inString) break; // statement mal formado, evita travar
+            i++;
+        }
+
+        const raw = text.slice(stmtStart, i).trim();
+        if (raw) {
+            stmts.push({ type: "simple", raw: raw, consumedLength: i - stmtStart });
+        }
+    }
+
+    return stmts;
+}
+
+// lê "( ... )" balanceado a partir da posição i (que deve apontar pro "(")
+function readParenGroup(text, i) {
+    if (text[i] !== "(") return { content: "", end: i };
+
+    let depth = 0;
+    let start = i;
+    let inString = false;
+
+    for (; i < text.length; i++) {
+        const ch = text[i];
+        if (ch === '"' && text[i - 1] !== "\\") inString = !inString;
+        if (inString) continue;
+        if (ch === "(") depth++;
+        if (ch === ")") {
+            depth--;
+            if (depth === 0) {
+                return { content: text.slice(start + 1, i), end: i + 1 };
+            }
+        }
+    }
+
+    return { content: text.slice(start + 1), end: text.length };
+}
+
+// lê "{ ... }" balanceado a partir da posição i (que deve apontar pro "{")
+function readBlock(text, i) {
+    if (text[i] !== "{") {
+        // bloco sem chaves (if sem { }) — trata só o próximo statement como corpo
+        const inner = parseStatements(text.slice(i));
+        if (inner.length === 0) return { content: "", end: i };
+        return { content: inner[0].raw + (inner[0].raw.endsWith(";") ? "" : ";"), end: i + inner[0].consumedLength };
+    }
+
+    let depth = 0;
+    let start = i;
+    let inString = false;
+
+    for (; i < text.length; i++) {
+        const ch = text[i];
+        if (ch === '"' && text[i - 1] !== "\\") inString = !inString;
+        if (inString) continue;
+        if (ch === "{") depth++;
+        if (ch === "}") {
+            depth--;
+            if (depth === 0) {
+                return { content: text.slice(start + 1, i), end: i + 1 };
+            }
+        }
+    }
+
+    return { content: text.slice(start + 1), end: text.length };
+}
+
+// avalia uma condição simples: esquerda OP direita
+// suporta variável ou número dos dois lados, e os operadores comuns
+function evalCondition(condRaw, vars, log) {
+
+    const opMatch = condRaw.match(/(.+?)(>=|<=|==|!=|>|<)(.+)/);
+
+    if (!opMatch) {
+        log("[ERRO] Condição não reconhecida: \"" + condRaw.trim() + "\"", "error");
+        return false;
+    }
+
+    const [, leftRaw, op, rightRaw] = opMatch;
+
+    const resolve = (raw) => {
+        const s = raw.trim();
+        if (/^-?\d+(\.\d+)?$/.test(s)) return parseFloat(s);
+        if (vars[s] !== undefined) return vars[s].value;
+        log("[ERRO] Variável '" + s + "' não declarada na condição", "error");
+        return undefined;
+    };
+
+    const left = resolve(leftRaw);
+    const right = resolve(rightRaw);
+
+    if (left === undefined || right === undefined) return false;
+
+    switch (op) {
+        case ">": return left > right;
+        case "<": return left < right;
+        case ">=": return left >= right;
+        case "<=": return left <= right;
+        case "==": return left == right;
+        case "!=": return left != right;
+    }
+
+    return false;
+}
+
+function runPawn() {
+
+    clearConsole();
+
+    const code = editor.value;
+
+    let outputs = 0;
+    let errors = 0;
+
+    // mostra erros de linha (aspas, parênteses, chaves, ; faltando) antes de tentar executar
+    showErrorPanel();
+
+    const vars = {};
+
+    function write2(text, type) {
+        write(text, type);
+    }
+
+    // executa um statement "if" avaliando a condição e entrando SÓ no ramo certo
+    // (if verdadeiro -> thenBlock; senão -> elseBlock, se existir; senão -> nada)
+    function execIfStatement(stmt) {
+
+        const condTrue = evalCondition(stmt.cond, vars, write2);
+
+        if (condTrue) {
+            execBlockFinal(stmt.thenRaw);
+            return;
+        }
+
+        if (!stmt.elseBlock) return;
+
+        if (stmt.elseBlock.isIfChain) {
+            execIfStatement(stmt.elseBlock.stmt);
+        } else {
+            execBlockFinal(stmt.elseBlock.raw);
+        }
+    }
+
+    function execSimpleStatement(raw) {
+
+        // new nome[] = "texto";  ou  new nome[20] = "texto";
+        let m = raw.match(/^new\s+([A-Za-z_][A-Za-z0-9_]*)\s*\[\s*\d*\s*\]\s*=\s*"([\s\S]*?)"\s*;?$/);
+        if (m) {
+            vars[m[1]] = { type: "s", value: m[2] };
+            write2("[VAR] " + m[1] + "[] = \"" + m[2] + "\"", "info");
+            return;
+        }
+
+        // new Float:altura = 1.75;
+        m = raw.match(/^new\s+Float:\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(-?\d+(?:\.\d+)?)\s*;?$/);
+        if (m) {
+            vars[m[1]] = { type: "f", value: parseFloat(m[2]) };
+            write2("[VAR] Float:" + m[1] + " = " + m[2], "info");
+            return;
+        }
+
+        // new vida = 100;
+        m = raw.match(/^new\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(-?\d+)\s*;?$/);
+        if (m) {
+            vars[m[1]] = { type: "d", value: parseInt(m[2], 10) };
+            write2("[VAR] " + m[1] + " = " + m[2], "info");
+            return;
+        }
+
+        // print("texto");
+        m = raw.match(/^print\s*\(\s*"([\s\S]*?)"\s*\)\s*;?$/);
+        if (m) {
+            write2(m[1], "success");
+            outputs++;
+            return;
+        }
+
+        // printf("texto %d ...", arg1, arg2);
+        m = raw.match(/^printf\s*\(\s*"([\s\S]*?)"\s*(,\s*([\s\S]*?))?\)\s*;?$/);
+        if (m) {
+            let text = m[1];
+            const argsRaw = m[3];
+
+            const args = argsRaw
+                ? argsRaw.split(",").map(a => a.trim())
+                : [];
+
+            let argIndex = 0;
+            let hadError = false;
+
+            text = text.replace(/%[sdf]/g, (spec) => {
+
+                const argName = args[argIndex];
+                argIndex++;
+
+                if (argName === undefined) {
+                    hadError = true;
+                    return "[ERRO: faltando argumento]";
+                }
+
+                const v = vars[argName];
+
+                if (v === undefined) {
+                    hadError = true;
+                    return "[ERRO: variável '" + argName + "' não declarada]";
+                }
+
+                if (spec === "%s") {
+                    if (v.type !== "s") {
+                        hadError = true;
+                        return "[ERRO: %s espera string, '" + argName + "' não é]";
+                    }
+                    return v.value;
+                }
+
+                if (spec === "%d") {
+                    if (v.type !== "d") {
+                        hadError = true;
+                        return "[ERRO: %d espera inteiro, '" + argName + "' não é]";
+                    }
+                    return String(v.value);
+                }
+
+                if (spec === "%f") {
+                    if (v.type !== "f") {
+                        hadError = true;
+                        return "[ERRO: %f espera float, '" + argName + "' não é]";
+                    }
+                    return v.value.toFixed(6);
+                }
+
+                return spec;
+            });
+
+            write2(text, hadError ? "error" : "success");
+            if (hadError) errors++;
+            outputs++;
+            return;
+        }
+
+        // linha vazia, chave solta etc: ignora silenciosamente
+    }
+
+    // substitui o execBlock "provisório" de cima por uma versão que usa execIfStatement corretamente
+    function execBlockFinal(text) {
+
+        const stmts = parseStatements(text);
+
+        stmts.forEach(stmt => {
+            if (stmt.type === "if") {
+                execIfStatement(stmt);
+            } else {
+                execSimpleStatement(stmt.raw);
+            }
+        });
+    }
+
+    // extrai o corpo de main() { ... }
+    const mainMatch = code.match(/main\s*\(\s*\)\s*\{/);
+
+    if (!mainMatch) {
+        write("Aviso: main() não encontrado.", "error");
+        errors++;
+    } else {
+        const braceIndex = mainMatch.index + mainMatch[0].length - 1;
+        const body = readBlock(code, braceIndex);
+
+        execBlockFinal(body.content);
+    }
+
+    if (outputs === 0) {
+        write("Nenhum print ou printf encontrado.", "muted");
+    }
+
+    status.textContent =
+        "Executado • " +
+        outputs +
+        " saída(s)" +
+        (errors > 0 ? " • " + errors + " erro(s)" : "");
+}
+
+
+/* EXEMPLO */
+
+function example() {
+
+    editor.value =
+`main()
+{
+    new nome[] = "Joao";
+    new vida = 100;
+    new Float:altura = 1.75;
+    new dinheiro = 500;
+
+    print("Hello!");
+    printf("Nome: %s", nome);
+    printf("Vida: %d", vida);
+    printf("Altura: %f", altura);
+    printf("%s tem %d de vida e R$%d", nome, vida, dinheiro);
+}`;
+
+    updateHighlight();
+    updateLineNumbers();
+    updateErrorMarkers();
+    runPawn();
+}
+
+
+/* DESTAQUE DE SINTAXE */
+
+function escapeHtml(text) {
+    return text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+}
+
+const KEYWORDS = [
+    "new", "if", "else", "for", "while", "do", "return",
+    "public", "static", "const", "switch", "case", "break",
+    "continue", "stock", "forward", "true", "false"
+];
+
+const kwPattern = new RegExp("\\b(" + KEYWORDS.join("|") + ")\\b", "g");
+
+function highlightSyntax(code) {
+
+    let html = escapeHtml(code);
+
+    // comentários // e /* */ primeiro (pra não colorir dentro deles)
+    html = html.replace(
+        /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)/g,
+        '<span class="tok-comment">$1</span>'
+    );
+
+    // strings "..."
+    html = html.replace(
+        /"([^"\\]|\\.)*"/g,
+        (m) => '<span class="tok-str">' + m + '</span>'
+    );
+
+    // Float: (tipo)
+    html = html.replace(
+        /\bFloat:/g,
+        '<span class="tok-type">Float:</span>'
+    );
+
+    // números
+    html = html.replace(
+        /\b(-?\d+\.?\d*)\b/g,
+        '<span class="tok-num">$1</span>'
+    );
+
+    // palavras-chave
+    html = html.replace(
+        kwPattern,
+        '<span class="tok-kw">$1</span>'
+    );
+
+    // chamadas de função: nomeAlgo(
+    html = html.replace(
+        /\b([A-Za-z_][A-Za-z0-9_]*)\s*(?=\()/g,
+        (m, name) => {
+            if (KEYWORDS.includes(name)) return m;
+            return '<span class="tok-func">' + name + '</span>';
+        }
+    );
+
+    return html;
+}
+
+function updateHighlight() {
+
+    const lines = editor.value.split("\n");
+
+    highlightCode.innerHTML = lines
+        .map((line, i) =>
+            '<div class="code-line" data-line="' + (i + 1) + '">' +
+            (highlightSyntax(line) || "&nbsp;") +
+            '</div>'
+        )
+        .join("");
+}
+
+function syncScroll() {
+    highlightPre.scrollTop = editor.scrollTop;
+    highlightPre.scrollLeft = editor.scrollLeft;
+    lineNumbers.scrollTop = editor.scrollTop;
+    errorMarkersBox.style.transform = "translateY(" + (-editor.scrollTop) + "px)";
+}
+
+
+/* NUMERAÇÃO DE LINHAS */
+
+const lineNumbers = document.getElementById("line-numbers");
+
+function updateLineNumbers() {
+
+    const errorLines = detectErrors(editor.value).map(e => e.line);
+    const lineDivs = highlightCode.querySelectorAll(".code-line");
+
+    let html = "";
+
+    lineDivs.forEach((div, idx) => {
+        const num = idx + 1;
+        const cls = errorLines.includes(num) ? "has-error" : "";
+        const h = div.offsetHeight;
+
+        html +=
+            '<div class="' + cls + '" style="height:' + h + 'px">' +
+            num +
+            '</div>';
+    });
+
+    lineNumbers.innerHTML = html;
+}
+
+
+/* DETECTOR DE ERROS POR LINHA */
+
+function detectErrors(code) {
+
+    const lines = code.split("\n");
+    const errors = [];
+
+    let openBraces = 0;
+
+    lines.forEach((rawLine, idx) => {
+
+        const lineNum = idx + 1;
+        const line = rawLine.trim();
+
+        if (line === "") return;
+
+        // remove conteúdo de strings pra não confundir contagem de aspas dentro do texto
+        const withoutStrings = line.replace(/"([^"\\]|\\.)*"/g, "");
+
+        // 1) aspas não fechadas na linha
+        const quoteCount = (line.match(/"/g) || []).length;
+        if (quoteCount % 2 !== 0) {
+            errors.push({
+                line: lineNum,
+                msg: "Aspas não fechadas"
+            });
+        }
+
+        // 2) parênteses não balanceados na linha
+        const openParens = (withoutStrings.match(/\(/g) || []).length;
+        const closeParens = (withoutStrings.match(/\)/g) || []).length;
+        if (openParens !== closeParens) {
+            errors.push({
+                line: lineNum,
+                msg: "Parênteses não fechados"
+            });
+        }
+
+        // 3) chaves { }
+        openBraces += (withoutStrings.match(/\{/g) || []).length;
+        openBraces -= (withoutStrings.match(/\}/g) || []).length;
+
+        // 4) ; faltando em linhas que claramente são instruções
+        // (exclui declarações de função como main() e condições de if/else if,
+        // que terminam em ) mas não levam ;)
+        const isFuncOrCondLine =
+            /^(public\s+)?[A-Za-z_][A-Za-z0-9_]*\s*\([^)]*\)\s*$/.test(line) ||
+            /^(if|else\s+if)\s*\(/.test(line);
+
+        const looksLikeStatement =
+            !isFuncOrCondLine && (
+                /^(new|print|printf|return)\b/.test(line) ||
+                /\)\s*$/.test(line.replace(/"[^"]*"/g, "")) // termina em ) fora de string
+            );
+
+        const endsOk =
+            line.endsWith(";") ||
+            line.endsWith("{") ||
+            line.endsWith("}") ||
+            line.startsWith("//") ||
+            line.startsWith("/*") ||
+            line.endsWith("*/");
+
+        if (looksLikeStatement && !endsOk && openParens === closeParens && quoteCount % 2 === 0) {
+            errors.push({
+                line: lineNum,
+                msg: "Falta ';' no final"
+            });
+        }
+    });
+
+    if (openBraces !== 0) {
+        errors.push({
+            line: lines.length,
+            msg: openBraces > 0
+                ? "Falta fechar " + openBraces + " chave(s) '}'"
+                : "Chave '}' sobrando sem abertura correspondente"
+        });
+    }
+
+    return errors;
+}
+
+function showErrorPanel() {
+
+    const errors = detectErrors(editor.value);
+
+    if (errors.length === 0) return;
+
+    errors.forEach(e => {
+        write("Erro linha " + e.line + ": " + e.msg, "error");
+    });
+}
+
+
+/* SETINHA DE ERRO AO LADO DA LINHA */
+
+const errorMarkersBox = document.getElementById("error-markers");
+
+function updateErrorMarkers() {
+
+    const errors = detectErrors(editor.value);
+
+    errorMarkersBox.innerHTML = "";
+
+    if (errors.length === 0) return;
+
+    // agrupa mensagens por linha (se tiver mais de um erro na mesma linha)
+    const byLine = {};
+    errors.forEach(e => {
+        if (!byLine[e.line]) byLine[e.line] = [];
+        byLine[e.line].push(e.msg);
+    });
+
+    const lineDivs = highlightCode.querySelectorAll(".code-line");
+
+    Object.keys(byLine).forEach(lineNumStr => {
+
+        const lineNum = parseInt(lineNumStr, 10);
+        const messages = byLine[lineNumStr];
+
+        const lineDiv = lineDivs[lineNum - 1];
+        if (!lineDiv) return;
+
+        // posição real da linha (considera quebra automática de texto longo)
+        const top = lineDiv.offsetTop + (lineDiv.offsetHeight / 2);
+
+        const marker = document.createElement("div");
+        marker.className = "error-marker";
+        marker.style.top = top + "px";
+
+        marker.innerHTML =
+            '<span class="arrow">◀</span>' +
+            '<span class="bubble">' + messages.join(" · ") + '</span>';
+
+        // toque no celular: alterna a bolha (hover não existe em touch)
+        marker.addEventListener("click", (e) => {
+            e.stopPropagation();
+            document.querySelectorAll(".error-marker.show")
+                .forEach(m => { if (m !== marker) m.classList.remove("show"); });
+            marker.classList.toggle("show");
+        });
+
+        errorMarkersBox.appendChild(marker);
+    });
+}
+
+// fecha as bolhas ao tocar fora
+document.addEventListener("click", () => {
+    document.querySelectorAll(".error-marker.show")
+        .forEach(m => m.classList.remove("show"));
+});
+
+editor.addEventListener("input", () => {
+    updateHighlight();
+    updateLineNumbers();
+    updateErrorMarkers();
+});
+
+editor.addEventListener("scroll", syncScroll);
+
+// suporte a Tab dentro do editor
+editor.addEventListener("keydown", function(event) {
+    if (event.key === "Tab") {
+        event.preventDefault();
+
+        const start = editor.selectionStart;
+        const end = editor.selectionEnd;
+
+        editor.value =
+            editor.value.substring(0, start) +
+            "    " +
+            editor.value.substring(end);
+
+        editor.selectionStart = editor.selectionEnd = start + 4;
+
+        updateHighlight();
+        updateLineNumbers();
+        updateErrorMarkers();
+    }
+});
+
+
+/* AUTOCOMPLETAR PARES: ( ) [ ] { } " " */
+
+const PAIRS = {
+    "(": ")",
+    "[": "]",
+    "{": "}",
+    '"': '"'
+};
+
+const CLOSERS = [")", "]", "}", '"'];
+
+let skipNextInput = false;
+
+// Usa "input" (nao "keydown") porque teclados virtuais (Gboard, SwiftKey
+// etc) frequentemente nao relatam a tecla real no keydown -- mas o evento
+// "input" sempre traz o caractere certo em event.data.
+editor.addEventListener("input", function(event) {
+
+    if (skipNextInput) {
+        skipNextInput = false;
+        return;
+    }
+
+    if (event.inputType !== "insertText") return;
+
+    const key = event.data;
+    if (!key) return;
+
+    const pos = editor.selectionStart;
+    const value = editor.value;
+
+    // 1) Acabou de digitar um fechador igual ao que ja esta logo a frente: pula por cima
+    if (CLOSERS.includes(key) && value[pos] === key) {
+
+        skipNextInput = true;
+
+        editor.value =
+            value.substring(0, pos - 1) +
+            value.substring(pos);
+
+        editor.selectionStart = editor.selectionEnd = pos;
+
+        updateHighlight();
+        updateLineNumbers();
+        updateErrorMarkers();
+        return;
+    }
+
+    // 2) Acabou de digitar um abridor: ( [ { "
+    if (PAIRS[key] !== undefined) {
+
+        const closer = PAIRS[key];
+
+        skipNextInput = true;
+
+        editor.value =
+            value.substring(0, pos) +
+            closer +
+            value.substring(pos);
+
+        editor.selectionStart = editor.selectionEnd = pos;
+
+        updateHighlight();
+        updateLineNumbers();
+        updateErrorMarkers();
+    }
+});
+
+// Backspace entre um par vazio apaga os dois de uma vez
+editor.addEventListener("keydown", function(event) {
+
+    if (event.key !== "Backspace") return;
+
+    const start = editor.selectionStart;
+    const end = editor.selectionEnd;
+
+    if (start !== end || start === 0) return;
+
+    const value = editor.value;
+    const before = value[start - 1];
+    const after = value[start];
+
+    if (PAIRS[before] === after) {
+        event.preventDefault();
+
+        editor.value =
+            value.substring(0, start - 1) +
+            value.substring(start + 1);
+
+        editor.selectionStart = editor.selectionEnd = start - 1;
+
+        updateHighlight();
+        updateLineNumbers();
+        updateErrorMarkers();
+    }
+});
+
+
+/* COPIAR CÓDIGO */
+
+function copyCode() {
+
+    const code = editor.value;
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+
+        navigator.clipboard.writeText(code)
+            .then(() => {
+                status.textContent = "Código copiado!";
+            })
+            .catch(() => {
+                fallbackCopy(code);
+            });
+
+    } else {
+        fallbackCopy(code);
+    }
+}
+
+function fallbackCopy(code) {
+
+    editor.focus();
+    editor.select();
+
+    try {
+        document.execCommand("copy");
+        status.textContent = "Código copiado!";
+    } catch (e) {
+        status.textContent = "Não foi possível copiar.";
+    }
+
+    editor.setSelectionRange(0, 0);
+}
+
+
+/* Inicializa o destaque, numeração e marcadores assim que a página carrega */
+updateHighlight();
+updateLineNumbers();
+updateErrorMarkers();
+
+
+
+editor.addEventListener(
+    "keydown",
+
+    function(event) {
+
+        if (
+            event.ctrlKey &&
+            event.key === "Enter"
+        ) {
+
+            event.preventDefault();
+
+            runPawn();
+        }
+
+    }
+);
+
+
+/* ARRASTAR PARA REDIMENSIONAR */
+
+const editorPanel = document.getElementById("editor-panel");
+const resizeHandle = document.getElementById("resize-handle");
+const mainArea = document.querySelector("main");
+
+let dragging = false;
+let startY = 0;
+let startHeight = 0;
+
+function startDrag(clientY) {
+    dragging = true;
+    startY = clientY;
+    startHeight = editorPanel.getBoundingClientRect().height;
+    document.body.style.userSelect = "none";
+}
+
+function moveDrag(clientY) {
+    if (!dragging) return;
+
+    const delta = clientY - startY;
+    const mainHeight = mainArea.getBoundingClientRect().height;
+
+    let newHeight = startHeight + delta;
+
+    // limites: não deixar nenhum painel sumir
+    const minPanel = 60;
+    const handleAndMargins = 22 + 16; // altura da alça + margens
+    const maxHeight = mainHeight - minPanel - handleAndMargins;
+
+    if (newHeight < minPanel) newHeight = minPanel;
+    if (newHeight > maxHeight) newHeight = maxHeight;
+
+    editorPanel.style.height = newHeight + "px";
+}
+
+function endDrag() {
+    dragging = false;
+    document.body.style.userSelect = "";
+}
+
+// Mouse
+resizeHandle.addEventListener("mousedown", (e) => {
+    startDrag(e.clientY);
+});
+
+document.addEventListener("mousemove", (e) => {
+    if (dragging) moveDrag(e.clientY);
+});
+
+document.addEventListener("mouseup", endDrag);
+
+// Toque (celular)
+resizeHandle.addEventListener("touchstart", (e) => {
+    startDrag(e.touches[0].clientY);
+}, { passive: true });
+
+document.addEventListener("touchmove", (e) => {
+    if (dragging) {
+        moveDrag(e.touches[0].clientY);
+        e.preventDefault();
+    }
+}, { passive: false });
+
+document.addEventListener("touchend", endDrag);
+
+</script>
+
+</body>
+</html>
